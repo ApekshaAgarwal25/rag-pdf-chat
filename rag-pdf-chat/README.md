@@ -100,7 +100,7 @@ rag-pdf-chat/
 
 ## Resume Line
 
-> Built a RAG-based PDF chat system with multi-document support, step-by-step reasoning for numerical problems, and local-only data privacy — using Flask, ChromaDB, sentence-transformers, and Groq's Llama 3.3.
+A local-first RAG system for chatting with your own PDFs — multi-document support, step-by-step math reasoning, MCQ generation, and voice input, built with Flask, ChromaDB, and Groq's Llama 3.3.
 
 ## Deploy for Free
 
