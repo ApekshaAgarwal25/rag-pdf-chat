@@ -1,0 +1,7 @@
+flask
+pymupdf
+sentence-transformers
+chromadb
+groq
+werkzeug
+python-dotenv
