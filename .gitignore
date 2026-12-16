@@ -1,0 +1,24 @@
+# Environments
+venv/
+env/
+.venv/
+
+# Secrets — never commit these
+.env
+
+# Uploaded PDFs (user data, shouldn't be in git)
+uploads/*
+!uploads/.gitkeep
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# VS Code
+.vscode/
