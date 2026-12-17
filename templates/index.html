@@ -116,6 +116,9 @@ header{grid-column:1/-1;display:flex;align-items:center;padding:0 24px;border-bo
 .send-btn svg{width:16px;height:16px;fill:white}
 .input-hint{font-family:'DM Mono',monospace;font-size:10px;color:var(--text2);margin-top:6px;text-align:center}
 .mcq-block{display:block;width:100%;margin-bottom:18px;border-bottom:1px solid var(--border);padding-bottom:14px}
+.md-h{font-weight:600;font-size:15px;margin:12px 0 6px}
+.md-li{margin:2px 0 2px 4px}
+.md-hr{border:none;border-top:1px solid var(--border);margin:12px 0}
 .mcq-block:last-child{border-bottom:none;margin-bottom:0}
 .mcq-question{display:block;color:var(--accent2);font-weight:700;font-size:11px;margin-bottom:4px;letter-spacing:.08em;text-transform:uppercase}
 .mcq-qtext{display:block;color:var(--text);font-size:14px;font-weight:500;margin-bottom:10px;line-height:1.5}
@@ -130,7 +133,7 @@ header{grid-column:1/-1;display:flex;align-items:center;padding:0 24px;border-bo
   <header>
     <div class="logo-mark">🧠</div>
     <div class="logo-text">Doc<span>Mind</span></div>
-    <div class="header-tag">RAG · LangChain · Groq</div>
+    <div class="header-tag">RAG · ChromaDB · Groq</div>
     <button class="theme-btn" id="themeBtn" onclick="toggleTheme()" title="Toggle theme">🌙</button>
   </header>
 
@@ -306,24 +309,53 @@ function setQuery(t) { document.getElementById('queryInput').value = t; document
 function autoResize(el) { el.style.height = 'auto'; el.style.height = Math.min(el.scrollHeight, 120) + 'px'; }
 function handleKey(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!document.getElementById('sendBtn').disabled) sendMessage(); } }
 
+function escapeHtml(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+function inlineMd(s) {
+  return s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+}
+function isRule(line) {
+  return /^([-*_]\s*){3,}$/.test(line);
+}
+
 function formatResponse(text) {
-  if (!/Question\s+\d+/i.test(text)) return text.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
-  const lines = text.split('\n').map(l => l.trim());
+  // Escape first so text from a PDF or the model can never inject HTML into the page
+  const safe = escapeHtml(text);
+
+  // Normal answers: headings, rules, bullets, bold
+  if (!/Question\s+\d+/i.test(safe)) {
+    return safe.split('\n').map(raw => {
+      const line = raw.trim();
+      if (!line) return '<div style="height:6px"></div>';
+      if (isRule(line)) return '<hr class="md-hr">';
+      const heading = line.match(/^#{1,6}\s+(.*)$/);
+      if (heading) return `<div class="md-h">${inlineMd(heading[1])}</div>`;
+      const bullet = line.match(/^[-*•]\s+(.*)$/);
+      if (bullet) return `<div class="md-li">• ${inlineMd(bullet[1])}</div>`;
+      return `<div>${inlineMd(line)}</div>`;
+    }).join('');
+  }
+
+  // MCQ answers
+  const lines = safe.split('\n').map(l => l.trim());
   let html = '', inBlock = false;
-  lines.forEach(line => {
-    if (!line) return;
+  lines.forEach(rawLine => {
+    if (!rawLine || isRule(rawLine)) return;
+    // Remove heading marks and bold wrapped around a whole line, e.g. "**Question 4**"
+    const line = rawLine.replace(/^#{1,6}\s+/, '').replace(/^\*\*(.+?)\*\*:?$/, '$1');
     if (/^Question\s+\d+/i.test(line)) {
       if (inBlock) html += '</div>';
       html += `<div class="mcq-block"><div class="mcq-question">${line}</div>`;
       inBlock = true;
-    } else if (/^[A-D]\)\s/.test(line)) {
-      html += `<div class="mcq-option"><span class="opt-label">${line[0]}</span><span>${line.slice(2).trim()}</span></div>`;
+    } else if (/^[A-D][\).]\s/.test(line)) {
+      html += `<div class="mcq-option"><span class="opt-label">${line[0]}</span><span>${inlineMd(line.slice(2).trim())}</span></div>`;
     } else if (/^Answer:/i.test(line)) {
-      html += `<div class="mcq-answer">✓ Answer: <span style="font-weight:400">${line.replace(/^Answer:\s*/i,'')}</span></div>`;
+      html += `<div class="mcq-answer">✓ Answer: <span style="font-weight:400">${inlineMd(line.replace(/^Answer:\s*/i, ''))}</span></div>`;
     } else if (inBlock) {
-      html += `<div class="mcq-qtext">${line.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>')}</div>`;
+      html += `<div class="mcq-qtext">${inlineMd(line)}</div>`;
     } else {
-      html += `<p style="margin-bottom:8px">${line}</p>`;
+      html += `<p style="margin-bottom:8px">${inlineMd(line)}</p>`;
     }
   });
   if (inBlock) html += '</div>';
