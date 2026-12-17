@@ -32,7 +32,7 @@ Chat with your own PDF documents using Retrieval-Augmented Generation (RAG). Doc
 | PDF parsing | PyMuPDF |
 | Embeddings | sentence-transformers (`all-MiniLM-L6-v2`) |
 | Vector store | ChromaDB (in-memory) |
-| LLM | Groq (`llama-3.3-70b-versatile`) |
+| LLM | Groq (`openai/gpt-oss-120b`, configurable with `GROQ_MODEL`) |
 | Frontend | Vanilla HTML/CSS/JS |
 
 ## How RAG Works Here
@@ -41,7 +41,7 @@ Chat with your own PDF documents using Retrieval-Augmented Generation (RAG). Doc
 2. Each chunk is embedded into a vector using sentence-transformers
 3. Vectors are stored in a local ChromaDB collection (one per uploaded PDF)
 4. On a question, the query is embedded and matched against stored chunks (cosine similarity)
-5. The 6 closest chunks are sent to Groq's Llama 3.3 as context
+5. The 6 closest chunks are sent to the Groq-hosted LLM as context
 6. The model is instructed to answer **only from the retrieved chunks**, and to say so when the answer is not in the document
 
 ## Setup
