@@ -21,6 +21,8 @@ app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024  # 20MB max
 embedder = SentenceTransformer("all-MiniLM-L6-v2")
 chroma_client = chromadb.Client(Settings(anonymized_telemetry=False))
 llm_client = Groq(api_key=os.environ.get("GROQ_API_KEY", ""))
+# Groq retires models from time to time, so the model name can be changed in .env (GROQ_MODEL)
+GROQ_MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b")
 collections = {}
 
 # Track uploaded file paths + upload time, for cleanup
@@ -98,12 +100,25 @@ D) [option]
 Answer: [correct option]
 
 ANSWER:"""
-    response = llm_client.chat.completions.create(
-        model="llama-3.3-70b-versatile",
-        messages=[{"role": "user", "content": prompt}],
-        max_tokens=1200,
-    )
-    return response.choices[0].message.content
+    request_args = {
+        "model": GROQ_MODEL,
+        "messages": [{"role": "user", "content": prompt}],
+        "max_tokens": 2500,
+    }
+    if GROQ_MODEL.startswith("openai/gpt-oss"):
+        # gpt-oss models "think" before answering; keep that short so the answer is not cut off
+        request_args["reasoning_effort"] = "low"
+
+    try:
+        response = llm_client.chat.completions.create(**request_args)
+    except Exception as e:
+        # Retry once without the reasoning setting if this model/SDK version rejects it
+        if "reasoning" not in str(e).lower():
+            raise
+        request_args.pop("reasoning_effort", None)
+        response = llm_client.chat.completions.create(**request_args)
+
+    return response.choices[0].message.content or "I couldn't generate an answer. Please try again."
 
 
 # ── Background cleanup thread ───────────────────────────────────────────────
